@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Accounts Payable Dashboard</title>
+    
+    <!-- Include Chart.js library for interactive charts -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        /* --- General Body & Font Styles --- */
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background-color: #f4f7fc;
+            margin: 0;
+            padding: 20px;
+            color: #333;
+        }
+
+        /* --- Main Dashboard Layout --- */
+        .dashboard-container {
+            max-width: 1400px;
+            margin: auto;
+        }
+
+        .dashboard-header {
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #e0e0e0;
+        }
+
+        .dashboard-header h1 {
+            color: #003366; /* A PeopleSoft-like blue */
+            margin: 0;
+        }
+
+        /* --- Filter Section Styles --- */
+        .filter-section {
+            display: flex;
+            gap: 20px;
+            align-items: center;
+            background-color: #fff;
+            padding: 15px 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.05);
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .filter-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .filter-group label {
+            font-weight: 500;
+            color: #555;
+            font-size: 0.9rem;
+        }
+
+        .filter-group input, .filter-group select {
+            padding: 8px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-family: 'Segoe UI', Arial, sans-serif;
+        }
+
+        #searchButton {
+            padding: 9px 20px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background-color 0.2s;
+            align-self: flex-end; /* Aligns button with the bottom of inputs */
+        }
+
+        #searchButton:hover {
+            background-color: #0056b3;
+        }
+
+        .main-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 20px;
+        }
+
+        /* --- Card Styles --- */
+        .card {
+            background-color: #ffffff;
+            border-radius: 8px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.05);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .card h2 {
+            margin-top: 0;
+            margin-bottom: 20px;
+            font-size: 1.2rem;
+            color: #333;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 10px;
+        }
+
+        /* --- Chart & Table Styles --- */
+        .chart-container {
+            flex-grow: 1;
+            position: relative;
+            min-height: 250px;
+        }
+        
+        .report-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        .report-table th, .report-table td {
+            padding: 10px;
+            text-align: left;
+            border-bottom: 1px solid #eee;
+        }
+
+        .report-table th {
+            background-color: #f8f9fa;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="dashboard-container">
+        <header class="dashboard-header">
+            <h1>Accounts Payable Dashboard</h1>
+        </header>
+
+        <!-- Filter Section -->
+        <section class="filter-section">
+            <div class="filter-group">
+                <label for="fromDate">From Date:</label>
+                <input type="date" id="fromDate" name="fromDate">
+            </div>
+            <div class="filter-group">
+                <label for="toDate">To Date:</label>
+                <input type="date" id="toDate" name="toDate">
+            </div>
+            <div class="filter-group">
+                <label for="status">Status:</label>
+                <select id="status" name="status">
+                    <option value="all">All</option>
+                    <option value="paid">Paid</option>
+                    <option value="open">Open</option>
+                    <option value="approved">Approved</option>
+                </select>
+            </div>
+            <button id="searchButton">Search</button>
+        </section>
+
+        <main class="main-grid">
+            <!-- Section 1: Voucher Status -->
+            <section class="card">
+                <h2>Voucher Status</h2>
+                <div class="chart-container">
+                    <canvas id="voucherStatusChart"></canvas>
+                </div>
+            </section>
+
+            <!-- Section 2: Vendor Activity -->
+            <section class="card">
+                <h2>Vendor Activity</h2>
+                <div class="chart-container">
+                    <canvas id="vendorActivityChart"></canvas>
+                </div>
+            </section>
+
+            <!-- Section 3: Payments -->
+            <section class="card">
+                <h2>Payments</h2>
+                <div class="chart-container">
+                    <canvas id="paymentTrendChart"></canvas>
+                </div>
+            </section>
+        </main>
+
+        <!-- Report Display Area -->
+        <section class="card" id="reportSection" style="display: none; margin-top: 20px;">
+            <h2>Search Results</h2>
+            <div id="reportOutput"></div>
+        </section>
+    </div>
+
+    <script>
+        // --- Dummy Data ---
+        const dummyData = {
+            vouchers: [
+                { id: 'V001', vendor: 'Innovate Supplies', amount: 2500, status: 'Paid' },
+                { id: 'V002', vendor: 'Global Tech Inc.', amount: 5000, status: 'Approved' },
+                { id: 'V003', vendor: 'Office Solutions', amount: 750, status: 'Open' },
+                { id: 'V004', vendor: 'Innovate Supplies', amount: 1200, status: 'Paid' },
+                { id: 'V005', vendor: 'Logistics Corp', amount: 8500, status: 'Open' },
+            ],
+            payments: [
+                { id: 'P001', vendor: 'Innovate Supplies', amount: 2500, date: '2023-10-20' },
+                { id: 'P002', vendor: 'Innovate Supplies', amount: 1200, date: '2023-11-05' },
+            ]
+        };
+
+        // --- Chart Initialization ---
+        let voucherChart, vendorChart, paymentChart;
+
+        function initializeCharts() {
+            // 1. Voucher Status Chart (Donut Chart)
+            const voucherCtx = document.getElementById('voucherStatusChart').getContext('2d');
+            voucherChart = new Chart(voucherCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Paid', 'Open', 'Approved', 'On Hold'],
+                    datasets: [{
+                        label: 'Voucher Count',
+                        data: [980, 150, 115, 20],
+                        backgroundColor: ['#28a745', '#ffc107', '#17a2b8', '#dc3545']
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+
+            // 2. Vendor Activity Chart (Horizontal Bar Chart)
+            const vendorCtx = document.getElementById('vendorActivityChart').getContext('2d');
+            vendorChart = new Chart(vendorCtx, {
+                type: 'bar',
+                data: {
+                    labels: ['Innovate Supplies', 'Global Tech Inc.', 'Office Solutions', 'Creative Prints', 'Logistics Corp'],
+                    datasets: [{
+                        label: 'Amount Paid (Last 90 Days)',
+                        data: [450000, 320000, 210000, 150000, 95000],
+                        backgroundColor: '#007bff'
+                    }]
+                },
+                options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false }
+            });
+
+            // 3. Payment Trend Chart (Line Chart)
+            const paymentCtx = document.getElementById('paymentTrendChart').getContext('2d');
+            paymentChart = new Chart(paymentCtx, {
+                type: 'line',
+                data: {
+                    labels: ['June', 'July', 'August', 'September', 'October', 'November'],
+                    datasets: [{
+                        label: 'Total Payments',
+                        data: [950000, 1100000, 1050000, 1300000, 1250000, 1400000],
+                        borderColor: '#6f42c1',
+                        tension: 0.3
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+        }
+
+        // --- Search and Filter Logic ---
+        document.getElementById('searchButton').addEventListener('click', function() {
+            const fromDate = document.getElementById('fromDate').value;
+            const toDate = document.getElementById('toDate').value;
+            const status = document.getElementById('status').value;
+
+            console.log('Searching with filters:', { fromDate, toDate, status });
+
+            // Show the report section
+            const reportSection = document.getElementById('reportSection');
+            reportSection.style.display = 'block';
+
+            // Filter dummy data based on status
+            const filteredVouchers = dummyData.vouchers.filter(v => {
+                return status === 'all' || v.status.toLowerCase() === status;
+            });
+
+            // Generate HTML table from filtered data
+            const reportOutput = document.getElementById('reportOutput');
+            if (filteredVouchers.length > 0) {
+                let tableHTML = '<table class="report-table"><thead><tr><th>Voucher ID</th><th>Vendor</th><th>Amount</th><th>Status</th></tr></thead><tbody>';
+                filteredVouchers.forEach(v => {
+                    tableHTML += `<tr><td>${v.id}</td><td>${v.vendor}</td><td>$${v.amount.toFixed(2)}</td><td>${v.status}</td></tr>`;
+                });
+                tableHTML += '</tbody></table>';
+                reportOutput.innerHTML = tableHTML;
+            } else {
+                reportOutput.innerHTML = '<p>No results found for the selected criteria.</p>';
+            }
+        });
+
+        // Initialize all charts when the page loads
+        window.onload = initializeCharts;
+    </script>
+
+</body>
+</html>
